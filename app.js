@@ -679,7 +679,7 @@ render();
 deep();
 if (window.firebaseConfig?.projectId) {
   let script = document.createElement("script");
-  script.src = "assets/vendor.js";
+  script.src = "assets/firebase-web.js";
   script.onload = () => {
     firebase.initializeApp(firebaseConfig);
     db = firebase.firestore();
