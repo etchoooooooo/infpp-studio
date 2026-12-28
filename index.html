@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>INFPP Studio — Béni Mellal-Khénifra</title>
+    <meta
+      name="description"
+      content="Découvrez les portfolios et projets d’infographie et de prépresse de Béni Mellal-Khénifra."
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <nav id="rail"></nav>
+    <main>
+      <header>
+        <button class="brand" onclick="go(0)">INFPP <span>Studio</span></button
+        ><small class="region">Béni Mellal-Khénifra</small>
+        <div class="space"></div>
+        <button
+          title="Rechercher"
+          aria-label="Rechercher"
+          onclick="
+            go(1);
+            q.focus();
+          "
+        >
+          <i data-lucide="search"></i></button
+        ><button class="blue" onclick="publish()">
+          <i data-lucide="plus"></i>Publier</button
+        ><button class="avatar" aria-label="Mon compte" onclick="account()">
+          <i data-lucide="user-round"></i>
+        </button>
+      </header>
+      <section id="hero"></section>
+      <section id="gallery">
+        <div class="row">
+          <h2 id="heading"></h2>
+          <button id="all" onclick="go(1)">
+            Tout voir <i data-lucide="chevron-right"></i>
+          </button>
+        </div>
+        <div id="tools">
+          <input
+            type="search"
+            id="q"
+            placeholder="Rechercher un projet, un talent…"
+            oninput="grid()"
+          /><select
+            id="filter"
+            aria-label="Catégorie"
+            onchange="grid()"
+          ></select>
+        </div>
+        <div id="cards"></div>
+      </section>
+      <section id="extra"></section>
+      <footer>
+        INFPP Studio · Béni Mellal-Khénifra
+        <button onclick="go(5)">Questions fréquentes</button>
+      </footer>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <script src="config.js"></script>
+    <script src="assets/icons.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
