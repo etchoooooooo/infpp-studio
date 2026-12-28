@@ -575,3 +575,23 @@ button:disabled {
     padding: 6px;
   }
 }
+.verified {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.21em;
+  margin-left: 5px;
+  flex-shrink: 0;
+}
+.avatar {
+  position: relative;
+}
+.avatar .verified {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+}

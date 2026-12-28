@@ -121,6 +121,29 @@ function go(i, uid = "") {
   render();
   scrollTo(0, 0);
 }
+// The public badge identifies a profile. Firestore enforces all privileges.
+const verifiedUID = "GF3cetIGCreSnETpYE1k6s29nCb2";
+function badge(uid) {
+  return uid === verifiedUID
+    ? '<svg class="verified" viewBox="0 0 24 24" role="img" aria-label="Compte vérifié" xmlns="http://www.w3.org/2000/svg"><title>Compte vérifié · INFPP Studio</title><path fill="#1574f6" d="M12 0 15 2.1 18.7 2.2 20 5.6 23 7.7 22.2 11.5 23.5 15 20.5 17.4 19.3 21 15.6 21.3 12 24 8.4 21.3 4.7 21 3.5 17.4 .5 15 1.8 11.5 1 7.7 4 5.6 5.3 2.2 9 2.1Z"/><path d="m7.4 12 3 3 6.4-6.4" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'
+    : "";
+}
+let featured = "";
+function selectHero() {
+  const index = projects.findIndex((p) => p.id === featured);
+  slide = index >= 0 ? index : projects === samples ? 3 : 0;
+}
+async function pin(id) {
+  if (!admin) return;
+  try {
+    await db.doc("studio/home").set({ featured: id });
+    closePop();
+    go(0);
+    toast(id ? "Projet mis à la une" : "Sélection automatique rétablie");
+  } catch (e) {
+    error(e);
+  }
+}
 function feature(d = 0) {
   slide = (slide + d + projects.length) % projects.length;
   let p = projects[slide];
@@ -135,6 +158,7 @@ function feature(d = 0) {
     esc(p.category) +
     " · " +
     esc(p.author) +
+    badge(p.uid) +
     '</p><button class="white" onclick="detail(slide)">Voir le projet</button>' +
     (projects.length > 1
       ? '<div class="controls"><div class="dots">' +
@@ -177,6 +201,7 @@ function grid() {
         esc(p.title) +
         "</strong><small>" +
         esc(p.author) +
+        badge(p.uid) +
         " · " +
         esc(p.category) +
         "</small></button>" +
@@ -236,6 +261,7 @@ function render() {
     : page === 0
       ? "Derniers projets"
       : tabs[page];
+  if (chosen) $("heading").insertAdjacentHTML("beforeend", badge(chosen));
   if (page === 0) feature();
   grid();
   let html = "";
@@ -259,6 +285,7 @@ function render() {
               '].uid)">' +
               icon("user-round") +
               esc(p.author) +
+              badge(p.uid) +
               "</button>"
             : "",
         )
@@ -300,6 +327,7 @@ function showcase() {
         esc(p.title) +
         "</h2><small>" +
         esc(p.author) +
+        badge(p.uid) +
         '</small><img src="' +
         esc(p.cover) +
         '" alt="">',
@@ -318,6 +346,7 @@ function detail(i) {
       esc(p.category) +
       " · " +
       esc(p.author) +
+      badge(p.uid) +
       (p.uid === "demo" ? " · Projet illustratif" : "") +
       '</small><p dir="auto">' +
       esc(p.description) +
@@ -332,11 +361,19 @@ function detail(i) {
       '].uid)">Portfolio</button><button onclick="share()">' +
       icon("link") +
       "Copier le lien</button>" +
+      (admin && p.uid !== "demo"
+        ? '<button id="pinProject">' +
+          icon("star") +
+          (featured === p.id ? "Retirer de la une" : "Mettre à la une") +
+          "</button>"
+        : "") +
       (p.uid !== "demo" && (admin || user?.uid === p.uid)
         ? '<button onclick="removeProject(' + i + ')">Dépublier</button>'
         : "") +
       "</div>",
   );
+  if ($("pinProject"))
+    $("pinProject").onclick = () => pin(featured === p.id ? "" : p.id);
 }
 const types = [
   "image/png",
@@ -454,14 +491,19 @@ function account(register = false) {
     return popup(
       "<h2>Mon espace</h2><p>" +
         esc(user.displayName || user.email) +
+        badge(user.uid) +
         "</p><p>" +
         (admin
-          ? "Administration"
+          ? user.uid === verifiedUID
+            ? "Propriétaire · INFPP Studio"
+            : "Administration"
           : approved
             ? "Accès étudiant validé"
             : "Accès en attente de validation") +
         '</p><div class="actions"><button onclick="mine()">Mes projets</button>' +
-        (admin ? '<button onclick="review()">Modération</button>' : "") +
+        (admin
+          ? '<button onclick="review()">Modération</button><button onclick="publish()">Publication directe</button><button onclick="dashboard()">Tableau de bord</button>'
+          : "") +
         '<button onclick="firebase.auth().signOut();closePop()">Déconnexion</button></div>',
     );
   popup(
@@ -512,7 +554,9 @@ function publish(challenge = false) {
   popup(
     '<h2>Nouveau projet</h2><form id="upload"><label>Titre<input name="title" maxlength="80" required></label><label>Catégorie<select name="category">' +
       cats.map((x) => "<option>" + x + "</option>").join("") +
-      '</select></label><label>Description et démarche<textarea name="description" maxlength="4000" rows="4" required></textarea></label><label>Équipe, encadrant, logiciels et année<input name="credits" maxlength="240"></label><label>Couverture · 5 Mo maximum<input required type="file" name="cover" accept="image/jpeg,image/webp,image/png"></label><label>Galerie · 6 fichiers, 7 Mo au total<input multiple type="file" name="media" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,application/pdf"></label><p>Utilisez uniquement des contenus que vous pouvez partager publiquement.</p><button class="blue">Envoyer pour validation</button></form>',
+      '</select></label><label>Description et démarche<textarea name="description" maxlength="4000" rows="4" required></textarea></label><label>Équipe, encadrant, logiciels et année<input name="credits" maxlength="240"></label><label>Couverture · 5 Mo maximum<input required type="file" name="cover" accept="image/jpeg,image/webp,image/png"></label><label>Galerie · 6 fichiers, 7 Mo au total<input multiple type="file" name="media" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,application/pdf"></label><p>Utilisez uniquement des contenus que vous pouvez partager publiquement.</p><button class="blue">' +
+      (admin ? "Publier maintenant" : "Envoyer pour validation") +
+      "</button></form>",
   );
   $("upload").onsubmit = async (e) => {
     e.preventDefault();
@@ -556,12 +600,12 @@ function publish(challenge = false) {
         challenge,
         cover,
         media,
-        status: "pending",
+        status: admin ? "published" : "pending",
         created: firebase.firestore.FieldValue.serverTimestamp(),
       });
       await batch.commit();
       closePop();
-      toast("Projet envoyé pour validation.");
+      toast(admin ? "Projet publié." : "Projet envoyé pour validation.");
     } catch (err) {
       error(err);
     } finally {
@@ -612,11 +656,50 @@ async function removeProject(i) {
 }
 let waiting = [],
   members = [];
+async function dashboard() {
+  if (!admin) return;
+  try {
+    const [students, queue] = await Promise.all([
+      db.collection("members").get(),
+      proj().where("status", "==", "pending").get(),
+    ]);
+    const people = students.docs.filter((d) => d.id !== user.uid);
+    const online = projects.filter((p) => p.uid !== "demo");
+    popup(
+      "<h2>Tableau de bord</h2><p>" +
+        online.length +
+        " projets publiés · " +
+        people.filter((d) => d.data().approved).length +
+        " étudiants autorisés</p><p>" +
+        queue.size +
+        " projets et " +
+        people.filter((d) => !d.data().approved).length +
+        ' comptes à examiner</p><button class="blue" onclick="review()">Modération</button><h3 style="margin:24px 0 10px">Projet à la une</h3><select id="featuredChoice" aria-label="Projet à la une"><option value="">Dernière publication</option>' +
+        online
+          .map(
+            (p) =>
+              '<option value="' +
+              esc(p.id) +
+              '" ' +
+              (p.id === featured ? "selected" : "") +
+              ">" +
+              esc(p.title) +
+              " · " +
+              esc(p.author) +
+              "</option>",
+          )
+          .join("") +
+        '</select><button class="soft" onclick="pin(this.previousElementSibling.value)">Enregistrer</button>',
+    );
+  } catch (e) {
+    error(e);
+  }
+}
 async function review() {
   try {
     members = (
       await db.collection("members").where("approved", "==", false).get()
-    ).docs;
+    ).docs.filter((d) => d.id !== user.uid);
     waiting = (await proj().where("status", "==", "pending").get()).docs;
     popup(
       "<h2>Modération</h2><h3>Accès en attente</h3>" +
@@ -641,6 +724,7 @@ async function review() {
               esc(p.title) +
               " · " +
               esc(p.author) +
+              badge(p.uid) +
               "</p><p>" +
               esc(p.description) +
               " " +
@@ -687,9 +771,21 @@ if (window.firebaseConfig?.projectId) {
       user = u;
       stop();
       admin = approved = false;
+      document.querySelector(".avatar").innerHTML =
+        icon("user-round") + badge(u?.uid);
+      icons();
       if (!u) return;
       try {
-        admin = (await db.collection("admins").doc(u.uid).get()).exists;
+        const access = await db.collection("admins").doc(u.uid).get();
+        if (user?.uid !== u.uid) return;
+        admin = access.exists;
+        approved = admin;
+        if (admin) {
+          const ref = db.collection("members").doc(u.uid);
+          const record = await ref.get();
+          if (record.exists && !record.data().approved)
+            await ref.update({ approved: true });
+        }
         stop = db
           .collection("members")
           .doc(u.uid)
@@ -701,6 +797,11 @@ if (window.firebaseConfig?.projectId) {
         error(e);
       }
     });
+    db.doc("studio/home").onSnapshot((doc) => {
+      featured = doc.data()?.featured || "";
+      selectHero();
+      if (page === 0) feature();
+    }, error);
     proj()
       .where("status", "==", "published")
       .onSnapshot((r) => {
@@ -709,7 +810,7 @@ if (window.firebaseConfig?.projectId) {
           : r.docs
               .map((d) => ({ ...d.data(), id: d.id }))
               .sort((a, b) => b.created?.seconds - a.created?.seconds);
-        slide = r.empty ? 3 : 0;
+        selectHero();
         render();
         deep();
       }, error);

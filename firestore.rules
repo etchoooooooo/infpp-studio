@@ -5,6 +5,10 @@ service cloud.firestore {
   function admin(){return request.auth!=null && exists(/databases/$(database)/documents/admins/$(me()));}
   function student(){return admin() || get(/databases/$(database)/documents/members/$(me())).data.approved==true;}
   function visible(p){return p.status=='published' || admin() || p.uid==me();}
+  match /studio/home {
+   allow get: if true;
+   allow write: if admin() && request.resource.data.keys().hasOnly(['featured']) && request.resource.data.featured is string && request.resource.data.featured.size()<=20;
+  }
   match /admins/{uid}{allow get: if uid==me();}
   match /members/{uid}{
    allow read: if admin() || uid==me();
@@ -15,7 +19,7 @@ service cloud.firestore {
    allow read: if visible(resource.data);
    allow create: if student() && valid(request.resource.data);
    function valid(p){
-    return p.uid==me() && p.status=='pending' && p.created==request.time && p.title is string && p.author is string && p.description is string && p.category is string && p.cover.matches('data:image/jpeg;base64,.*') && p.media is list && p.media.size()<=6;
+    return p.uid==me() && (p.status=='pending' || (admin() && p.status=='published')) && p.created==request.time && p.title is string && p.author is string && p.description is string && p.category is string && p.cover.matches('data:image/jpeg;base64,.*') && p.media is list && p.media.size()<=6;
    }
    allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['published','rejected'];
    allow delete: if admin() || resource.data.uid==me();
