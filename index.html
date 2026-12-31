@@ -6,67 +6,57 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>INFPP Studio — Béni Mellal-Khénifra</title>
+    <title>
+      INFPP Studio — Infographie et prépresse · Béni Mellal-Khénifra
+    </title>
     <meta
       name="description"
-      content="Découvrez les portfolios et projets d’infographie et de prépresse de Béni Mellal-Khénifra."
+      content="Découvrez les projets des stagiaires en infographie et prépresse à Béni Mellal-Khénifra. Portfolios, packaging, affiches, challenges et formation."
     />
-    <link rel="stylesheet" href="style.css?v=3" />
+    <meta name="theme-color" content="#273bdd" />
+    <meta property="og:title" content="INFPP Studio — Béni Mellal-Khénifra" />
+    <meta
+      property="og:image"
+      content="https://etchoooooooo.github.io/infpp-studio/assets/3.webp"
+    />
+    <link rel="canonical" href="https://etchoooooooo.github.io/infpp-studio/" />
+    <link rel="manifest" href="studio.webmanifest" />
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="style.css?v=20" />
+    <script>
+      document.documentElement.dataset.theme = localStorage.theme || "light";
+    </script>
   </head>
   <body>
     <nav id="rail"></nav>
     <main>
-      <header>
-        <button class="brand" onclick="go(0)">INFPP <span>Studio</span></button
-        ><small class="region">Béni Mellal-Khénifra</small>
-        <div class="space"></div>
-        <button
-          title="Rechercher"
-          aria-label="Rechercher"
-          onclick="
-            go(1);
-            q.focus();
-          "
-        >
-          <i data-lucide="search"></i></button
-        ><button class="blue" onclick="publish()">
-          <i data-lucide="plus"></i>Publier</button
-        ><button class="avatar" aria-label="Mon compte" onclick="account()">
-          <i data-lucide="user-round"></i>
-        </button>
-      </header>
+      <header id="bar"></header>
+      <div id="news"></div>
       <section id="hero"></section>
+      <div id="intro"></div>
       <section id="gallery">
-        <div class="row">
-          <h2 id="heading"></h2>
-          <button id="all" onclick="go(1)">
-            Tout voir <i data-lucide="chevron-right"></i>
-          </button>
-        </div>
-        <div id="tools">
-          <input
-            type="search"
-            id="q"
-            placeholder="Rechercher un projet, un talent…"
-            oninput="grid()"
-          /><select
+        <div id="heading" class="row"></div>
+        <div id="tools" class="row">
+          <input id="q" type="search" oninput="grid()" /><select
             id="filter"
-            aria-label="Catégorie"
             onchange="grid()"
           ></select>
         </div>
         <div id="cards"></div>
+        <div id="more"></div>
       </section>
       <section id="extra"></section>
-      <footer>
-        INFPP Studio · Béni Mellal-Khénifra
-        <button onclick="go(5)">Questions fréquentes</button>
-      </footer>
+      <footer id="foot"></footer>
+      <noscript
+        >INFPP Studio · Infographie et prépresse à Béni Mellal-Khénifra. Activez
+        JavaScript pour explorer les projets et portfolios.</noscript
+      >
     </main>
     <dialog id="modal"></dialog>
     <div id="toast" role="status"></div>
     <script src="config.js"></script>
     <script src="assets/icons.js"></script>
-    <script src="app.js?v=3"></script>
+    <script src="assets/qr.js"></script>
+    <script src="app.js?v=20"></script>
   </body>
 </html>

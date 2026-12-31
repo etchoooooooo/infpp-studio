@@ -1,33 +1,98 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
+  function signed(){return request.auth!=null;}
   function me(){return request.auth.uid;}
-  function admin(){return request.auth!=null && exists(/databases/$(database)/documents/admins/$(me()));}
-  function student(){return admin() || get(/databases/$(database)/documents/members/$(me())).data.approved==true;}
-  function visible(p){return p.status=='published' || admin() || p.uid==me();}
+  function mine(uid){return signed() && uid==me();}
+  function admin(){return signed() && exists(/databases/$(database)/documents/admins/$(me()));}
+  function student(){return admin() || (signed() && get(/databases/$(database)/documents/members/$(me())).data.approved==true);}
+  function role(r){return student() && get(/databases/$(database)/documents/roles/$(me())).data.role==r;}
+  function staff(){return admin() || role('moderator');}
+  function project(id){return get(/databases/$(database)/documents/projects/$(id)).data;}
+  function published(id){return project(id).status=='published';}
+  function visible(p){return p.status=='published' || mine(p.uid) || staff();}
+  function next(){return request.resource.data;}
+  function only(keys){return next().keys().hasOnly(keys);}
+  function changed(keys){return next().diff(resource.data).affectedKeys().hasOnly(keys);}
+  function open(cid){return cid is string && get(/databases/$(database)/documents/challenges/$(cid)).data.end>request.time;}
+  function validChallenge(cid){return cid==false || cid==true || open(cid);}
   match /studio/home {
    allow get: if true;
-   allow write: if admin() && request.resource.data.keys().hasOnly(['featured']) && request.resource.data.featured is string && request.resource.data.featured.size()<=20;
+   allow write: if admin() && only(['featured']) && next().featured is string && next().featured.size()<=20;
   }
-  match /admins/{uid}{allow get: if uid==me();}
+  match /studio/settings {allow get: if true; allow write: if admin();}
+  match /admins/{uid}{allow get: if mine(uid);}
   match /members/{uid}{
-   allow read: if admin() || uid==me();
-   allow create: if uid==me() && request.resource.data.approved==false && request.resource.data.email==request.auth.token.email && request.resource.data.name is string;
+   allow read: if admin() || mine(uid);
+   allow create: if mine(uid) && only(['approved','email','name']) && next().approved==false && next().email==request.auth.token.email && next().name is string;
    allow update,delete: if admin();
+  }
+  match /roles/{uid}{
+   allow read: if true;
+   allow write: if admin() && only(['role','verified']) && next().role in ['teacher','moderator','student'] && next().verified is bool;
+  }
+  match /profiles/{uid}{
+   allow read: if true;
+   allow create,update: if mine(uid) && student() && only(['name','portrait','banner','bio','year','specialty','tools','instagram','behance']) && next().name is string && next().name.size()<=60 && next().portrait is string && next().banner is string && next().bio is string && next().instagram is string && next().behance is string;
   }
   match /projects/{id}{
    allow read: if visible(resource.data);
-   allow create: if student() && valid(request.resource.data);
    function valid(p){
-    return p.uid==me() && (p.status=='pending' || (admin() && p.status=='published')) && p.created==request.time && p.title is string && p.author is string && p.description is string && p.category is string && p.cover.matches('data:image/jpeg;base64,.*') && p.media is list && p.media.size()<=6;
+    return p.title is string && p.title.size()<=80 && p.description is string && p.description.size()<=4000 && p.category is string && p.get('process',[]) is list && p.get('process',[]).size()<=6;
    }
-   allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['published','rejected'];
-   allow delete: if admin() || resource.data.uid==me();
+   allow create: if student() && mine(next().uid) && id.matches('[a-zA-Z0-9]{20}') && (next().status=='pending' || (admin() && next().status=='published')) && next().created==request.time && valid(next()) && next().author is string && next().cover.matches('data:image/jpeg;base64,.*') && next().media is list && next().media.size()<=6 && validChallenge(next().challenge);
+   allow update: if (mine(resource.data.uid) && changed(['status']) && next().status=='withdrawn')
+    || (staff() && changed(['status','reason','title','category','credits','process','description']) && valid(next()) && next().status in ['published','pending','rejected','withdrawn'])
+    || (mine(resource.data.uid) && student() && resource.data.status in ['rejected','pending','withdrawn'] && next().status=='pending' && changed(['title','category','description','credits','process','reason','status']) && valid(next()) && validChallenge(resource.data.challenge));
    match /parts/{part}{
-    allow get: if visible(get(/databases/$(database)/documents/projects/$(id)).data);
-    allow create: if student() && !exists(/databases/$(database)/documents/projects/$(id)) && getAfter(/databases/$(database)/documents/projects/$(id)).data.uid==me() && request.resource.data.bytes is bytes;
-    allow delete: if admin() || get(/databases/$(database)/documents/projects/$(id)).data.uid==me();
+    allow get: if visible(project(id));
+    allow create: if student() && !exists(/databases/$(database)/documents/projects/$(id)) && getAfter(/databases/$(database)/documents/projects/$(id)).data.uid==me() && next().bytes is bytes;
    }
+   match /comments/{cid}{
+    allow read: if published(id) || staff();
+    allow create: if mine(next().uid) && published(id) && only(['uid','name','message','at']) && next().name is string && next().message is string && next().message.size()<=420 && next().at==request.time;
+    allow delete: if mine(resource.data.uid) || staff();
+   }
+  }
+  match /favorites/{uid}{
+   allow get: if mine(uid);
+   allow create,update: if mine(uid) && only(['ids']) && next().ids is list && next().ids.size()<=3000;
+  }
+  match /follows/{id}{
+   allow read,delete: if mine(resource.data.uid);
+   allow create: if mine(next().uid) && only(['uid','target']) && id==me()+'_'+next().target && next().target!=me();
+  }
+  match /likes/{id}{
+   allow read: if true;
+   allow create: if mine(next().uid) && only(['uid','project']) && id==next().project+'_'+me() && published(next().project);
+   allow delete: if mine(resource.data.uid);
+  }
+  match /activity/{id}{
+   allow read: if mine(resource.data.target);
+   allow delete: if signed() && id.matches('[a-zA-Z0-9]{20}_'+me()) && (!exists(/databases/$(database)/documents/activity/$(id)) || mine(resource.data.uid));
+   allow create: if mine(next().uid) && next().at==request.time && next().target==project(next().project).uid && (
+    (next().kind in ['published','rejected'] && staff() && getAfter(/databases/$(database)/documents/projects/$(next().project)).data.status==next().kind)
+    || (next().kind=='like' && id==next().project+'_'+me() && getAfter(/databases/$(database)/documents/likes/$(id)).data.uid==me())
+    || (next().kind=='comment' && getAfter(/databases/$(database)/documents/projects/$(next().project)/comments/$(id)).data.uid==me()));
+  }
+  match /views/{id}{
+   allow read: if true;
+   allow create: if only(['project','at']) && next().at==request.time && (next().project=='home'||published(next().project));
+  }
+  match /challenges/{cid}{
+   allow read: if true;
+   allow create: if admin() && next().end>request.time && !('winners' in next());
+   allow update: if admin() && ((resource.data.end>request.time && next().end>request.time && !('winners' in next())) || (resource.data.end<=request.time && !('winners' in resource.data) && changed(['winners']) && next().winners is list && next().winners.size()<=3));
+  }
+  match /honors/{id}{allow read: if true; allow write: if admin();}
+  function eligible(){return mine(next().uid) && open(next().challenge) && published(next().project) && project(next().project).challenge==next().challenge;}
+  match /votes/{id}{
+   allow read: if true;
+   allow create,update: if eligible() && only(['uid','project','challenge']) && id==next().challenge+'_'+me();
+  }
+  match /scores/{id}{
+   allow read: if true;
+   allow create,update: if eligible() && (admin()||role('teacher')) && only(['uid','project','challenge','score']) && id==next().project+'_'+me() && next().score is number && next().score>=0 && next().score<=10;
   }
  }
 }

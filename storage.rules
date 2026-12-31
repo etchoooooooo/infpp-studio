@@ -1,0 +1,16 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  match /projects/{pid}/{file} {
+   function admin(){return firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));}
+   function eligible(){return admin() || firestore.get(/databases/(default)/documents/members/$(request.auth.uid)).data.approved==true;}
+   function project(){return firestore.get(/databases/(default)/documents/projects/$(pid)).data;}
+   function author(){return request.auth!=null && resource.metadata.owner==request.auth.uid;}
+   allow create: if request.auth!=null && request.resource.metadata.owner==request.auth.uid && eligible()
+    && pid.matches('[a-zA-Z0-9]{20}') && file.matches('[0-5]') && request.resource.size<=50*1024*1024
+    && request.resource.contentType.matches('image/(png|jpeg|webp|gif)|video/(mp4|webm)|application/pdf');
+   allow get: if author() || (project().uid==resource.metadata.owner && (project().status=='published' || (request.auth!=null && (admin() || firestore.get(/databases/(default)/documents/roles/$(request.auth.uid)).data.role=='moderator'))));
+   allow delete: if author() || (request.auth!=null && admin());
+  }
+ }
+}
