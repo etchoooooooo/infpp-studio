@@ -95,7 +95,7 @@ $("modal").onclose = () => {
     !location.hash.startsWith("#u/") &&
     !location.hash.startsWith("#c/")
   )
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search + (chosen ? "#u/" + chosen : active ? "#c/" + active : ""));
 };
 // The public badge identifies a profile. Firestore enforces all privileges.
 const verifiedUID = "GF3cetIGCreSnETpYE1k6s29nCb2";
@@ -333,35 +333,73 @@ const tr = (i) =>
         "اكتشف الشعبة",
       ][i]
     : tabs[i];
+const navIcons = ["house", "search", "users", "trophy", "bookmark", "circle-help", "", "graduation-cap"];
+function navItem(i, extra = "") {
+  const selected = page === i && !chosen;
+  return `<button class="nav-item ${extra} ${selected ? "active" : ""}" aria-current="${selected ? "page" : "false"}" title="${tr(i)}" aria-label="${tr(i)}" onclick="go(${i})">${i === 6 ? svg("award") : icon(navIcons[i])}</button>`;
+}
+function myProfile() {
+  if (user && approved && cloud) go(2, user.uid);
+  else account();
+}
+function toggleTheme() {
+  document.documentElement.dataset.theme = localStorage.theme =
+    localStorage.theme === "dark" ? "light" : "dark";
+  chromeUI();
+}
+function toggleLanguage() {
+  localStorage.lang = ar ? "fr" : "ar";
+  ar = !ar;
+  render();
+  studioMenu();
+}
+function studioMenu() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  popup(title(T("Menu", "القائمة")) +
+    '<div class="studio-menu">' +
+    [2, 3, 6, 4, 7, 5].map(i =>
+      b((i === 6 ? svg("award") : icon(navIcons[i])) + tr(i), "go(" + i + ")", "menu-entry")
+    ).join("") +
+    b(icon("user-round") + T("Mon espace", "حسابي"), "account()", "menu-entry") +
+    (user ? b(svg("bell") + T("Notifications", "الإشعارات"), "inbox()", "menu-entry") : "") +
+    b(svg(dark ? "sun" : "moon") + T("Changer le thème", "تغيير المظهر"), "toggleTheme();studioMenu()", "menu-entry") +
+    b((ar ? "FR" : "عربي") + " · " + T("Langue", "اللغة"), "toggleLanguage()", "menu-entry") +
+    (eventPrompt ? b(T("Installer", "تثبيت"), "installApp()", "menu-entry") : "") +
+    '</div>');
+}
 function chromeUI() {
   document.documentElement.lang = ar ? "ar" : "fr";
   document.documentElement.dir = ar ? "rtl" : "ltr";
-  let dark = document.documentElement.dataset.theme === "dark";
+  const dark = document.documentElement.dataset.theme === "dark";
+  const profileImg = profiles[user?.uid]?.portrait ? photo(profiles[user.uid].portrait) : icon("user-round");
+  const profileSelected = !!(user && chosen === user.uid);
   $("rail").innerHTML =
     `<button class="logo" onclick="go(0)" aria-label="INFPP Studio">${photo(settings.logo || "assets/mark.svg")}</button>` +
-    [0, 1, 2, 3, 6, 4, 7, 5]
-      .map(
-        (i) =>
-          `<button class="${page === i ? "active" : ""}" title="${tr(i)}" aria-label="${tr(i)}" onclick="go(${i})">${i === 6 ? svg("award") : icon(["house", "compass", "users", "trophy", "bookmark", "circle-help", "", "graduation-cap"][i])}</button>`,
-      )
-      .join("");
+    navItem(0) + navItem(1) +
+    `<button class="nav-item mobile-only nav-publish" onclick="publish()" aria-label="${T("Publier", "نشر")}">${icon("plus")}</button>` +
+    navItem(2, "desktop-only") + navItem(3, "desktop-only") + navItem(6, "desktop-only") + navItem(4) + navItem(7, "desktop-only") + navItem(5, "desktop-only") +
+    `<button class="nav-item nav-profile ${profileSelected ? "active" : ""}" title="${T("Mon profil", "ملفي الشخصي")}" aria-label="${T("Mon profil", "ملفي الشخصي")}" aria-current="${profileSelected ? "page" : "false"}" onclick="myProfile()">${profileImg}</button>` +
+    btn("menu", T("Menu", "القائمة"), "studioMenu()", "desktop-only nav-menu");
   $("bar").innerHTML =
-    `<button class="brand" dir="ltr" onclick="go(0)">${photo(settings.logo || "assets/mark.svg")}<strong>INFPP <em>Studio</em></strong></button><small class="region">${T("Béni Mellal-Khénifra", "بني ملال خنيفرة")}</small><div class="space"></div>${btn("search", T("Rechercher", "بحث"), "go(1);$('q').focus()", "search") + b(ar ? "FR" : "عربي", "localStorage.lang=ar?'fr':'ar';ar=!ar;render()", "lang") + b(svg(dark ? "sun" : "moon"), "document.documentElement.dataset.theme=localStorage.theme=localStorage.theme==='dark'?'light':'dark';chromeUI()", "theme") + (user ? b(svg("bell") + (unread() ? "<i></i>" : ""), "inbox()", "bell") : "")}<button class="blue" onclick="publish()" aria-label="${T("Publier", "نشر")}">${icon("plus")}<span>${T("Publier", "نشر")}</span></button><button class="avatar" onclick="account()" aria-label="${T("Mon compte", "حسابي")}">${profiles[user?.uid]?.portrait ? photo(profiles[user.uid].portrait) : icon("user-round")}${badge(user?.uid)}</button>`;
+    `<button class="brand" dir="ltr" onclick="go(0)">${photo(settings.logo || "assets/mark.svg")}<strong>INFPP <em>Studio</em></strong></button><small class="region">${T("Béni Mellal-Khénifra", "بني ملال خنيفرة")}</small><div class="space"></div>` +
+    btn("search", T("Rechercher", "بحث"), "go(1);$('q').focus()", "search top-desktop") +
+    b(ar ? "FR" : "عربي", "localStorage.lang=ar?'fr':'ar';ar=!ar;render()", "lang top-desktop") +
+    b(svg(dark ? "sun" : "moon"), "toggleTheme()", "theme top-desktop") +
+    (user ? b(svg("bell") + (unread() ? "<i></i>" : ""), "inbox()", "bell") : "") +
+    `<button class="blue top-desktop" onclick="publish()" aria-label="${T("Publier", "نشر")}">${icon("plus")}<span>${T("Publier", "نشر")}</span></button><button class="avatar top-desktop" onclick="account()" aria-label="${T("Mon compte", "حسابي")}">${profileImg}${badge(user?.uid)}</button>` +
+    btn("menu", T("Menu", "القائمة"), "studioMenu()", "header-menu");
   $("news").textContent =
-    (ar ? settings.announcementAr : settings.announcement) ||
-    settings.announcement ||
-    "";
+    (ar ? settings.announcementAr : settings.announcement) || settings.announcement || "";
   $("foot").innerHTML =
     'INFPP Studio · Béni Mellal-Khénifra<div class="space"></div>' +
-    b(tr(7), "go(7)", "") +
-    b(tr(5), "go(5)", "") +
+    b(tr(7), "go(7)", "") + b(tr(5), "go(5)", "") +
     (eventPrompt ? b(T("Installer", "تثبيت"), "installApp()", "blue") : "");
   icons();
 }
 function go(i, uid = "", id = "") {
   if (uid && cloud)
     loadViews().then(() => {
-      if (chosen === uid) $("intro").innerHTML = portfolio(uid);
+      if (chosen === uid) { $("intro").innerHTML = portfolio(uid); icons(); }
     });
   page = i;
   chosen = uid;
@@ -383,16 +421,28 @@ function go(i, uid = "", id = "") {
 }
 function feature(d = 0) {
   slide = (slide + d + projects.length) % projects.length;
-  const p = projects[slide],
-    wide = p.id === "demo3";
+  const p = projects[slide];
   $("hero").innerHTML =
-    `<div class="spot ${wide ? "wide" : ""}" dir="ltr"><img src="${esc(p.cover)}" alt="${esc(p.title)}" fetchpriority="high"><div class="copy" dir="${ar ? "rtl" : "ltr"}"><span class="kicker">${icon("star")} ${T("Projet de la semaine", "مشروع الأسبوع")}</span><h1 dir="auto">${esc(p.title)}</h1><div>${cat(p.category)} &nbsp; / &nbsp; ${esc(p.author)} ${badge(p.uid)}</div>${b(T("Voir le projet", "شاهد المشروع") + svg("arrow"), "detail(slide)", "white")}</div><div class="steps">${btn("chevron-left", T("Précédent", "السابق"), "feature(-1)")}<b>${num(slide + 1)} <span>/ ${num(projects.length)}</span></b>${btn("chevron-right", T("Suivant", "التالي"), "feature(1)")}</div></div>`;
+    `<div class="weekly"><div class="weekly-content"><span class="weekly-label">${icon("star")} ${T("Projet de la semaine", "مشروع الأسبوع")}</span><h2 dir="auto">${esc(p.title)}</h2><small>${cat(p.category)} · ${esc(p.author)} ${badge(p.uid)}</small>${b(T("Découvrir", "اكتشف") + icon("chevron-right"), "detail(slide)", "weekly-link")}</div><button class="weekly-image" onclick="detail(slide)" aria-label="${esc(p.title)}">${photo(p.cover,p.title)}</button><div class="weekly-steps">${btn("chevron-left", T("Précédent", "السابق"), "feature(-1)")}${btn("chevron-right", T("Suivant", "التالي"), "feature(1)")}</div></div>`;
   icons();
 }
-function card(p) {
-  let i = projects.indexOf(p),
-    on = saved.includes(p.id);
-  return `<article><div class="tile"><button aria-label="${esc(p.title)}" onclick="detail(${i})">${photo(p.cover, p.title)}</button>${btn("bookmark", on ? T("Retirer", "إزالة") : tr(4), "fav(" + i + ")", "mark " + (on ? "saved" : ""))}</div><div class="caption"><div><button dir="auto" onclick="detail(${i})">${esc(p.title)}</button><small>${cat(p.category)}</small></div>${likeButton(p)}</div></article>`;
+function authorAvatar(p) {
+  const r = profiles[p.uid] || {};
+  return photo(r.portrait || settings.logo || "assets/mark.svg", "", "author-avatar");
+}
+function authorLink(p) {
+  return `<button class="post-author" onclick="go(2,'${safe(p.uid)}')">${authorAvatar(p)}<span><strong dir="auto">${esc(profiles[p.uid]?.name || p.author)} ${badge(p.uid)}</strong><small>${cat(p.category)}${p.uid === "demo" ? " · " + T("Exemple", "مثال") : ""}</small></span></button>`;
+}
+function saveButton(p, i, cl = "") {
+  const on = saved.includes(p.id);
+  return `<button class="save-project ${cl} ${on ? "saved" : ""}" aria-pressed="${on}" title="${on ? T("Retirer des favoris", "إزالة من المفضلة") : T("Enregistrer", "حفظ")}" aria-label="${on ? T("Retirer des favoris", "إزالة من المفضلة") : T("Enregistrer", "حفظ")}" onclick="fav(${i})">${icon("bookmark")}</button>`;
+}
+function card(p, mode = "standard") {
+  const i = projects.indexOf(p);
+  if (mode === "feed") return `<article class="feed-post"><div class="post-head">${authorLink(p)}${btn("chevron-right", T("Ouvrir le projet", "فتح المشروع"), "detail(" + i + ")", "post-open")}</div><div class="tile post-media"><button aria-label="${esc(p.title)}" onclick="detail(${i})">${photo(p.cover, p.title)}</button></div><div class="post-body"><div class="post-toolbar">${likeButton(p)}<button class="post-comment" title="${T("Détails et commentaires", "التفاصيل والتعليقات")}" aria-label="${T("Détails et commentaires", "التفاصيل والتعليقات")}" onclick="detail(${i})"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.7-4A8.5 8.5 0 1 1 21 11.5Z"/></svg></button><span class="space"></span>${saveButton(p,i)}</div><button dir="auto" class="post-title" onclick="detail(${i})">${esc(p.title)}</button>${p.description ? `<p class="post-description" dir="auto">${esc(p.description)}</p>` : ""}<button class="post-more" onclick="detail(${i})">${T("Voir le projet et les étapes", "شاهد المشروع ومراحله")}</button></div></article>`;
+  const tile = `<div class="tile"><button aria-label="${esc(p.title)}" onclick="detail(${i})">${photo(p.cover,p.title)}</button>${mode === "mosaic" ? `<span class="mosaic-label" aria-hidden="true">${esc(p.title)}</span>` : saveButton(p,i,"mark")}</div>`;
+  if (mode === "mosaic") return `<article class="mosaic-post">${tile}<div class="mosaic-info"><button dir="auto" onclick="detail(${i})">${esc(p.title)}</button><small>${chosen ? cat(p.category) : esc(p.author)}</small></div></article>`;
+  return `<article>${tile}<div class="caption"><div><button dir="auto" onclick="detail(${i})">${esc(p.title)}</button><small>${cat(p.category)}</small></div>${likeButton(p)}</div></article>`;
 }
 function grid() {
   let q = $("q").value.trim().toLowerCase(),
@@ -418,10 +468,12 @@ function grid() {
     );
   if (sort === 2)
     list = list.filter((p) => following.some((x) => x.target === p.uid));
+  const mode = page === 0 && !chosen ? "feed" : "mosaic";
+  $("cards").className = mode;
   $("cards").innerHTML =
     list
       .slice(0, page ? cap : 8)
-      .map(card)
+      .map(p => card(p, mode))
       .join("") ||
     empty(
       page === 4
@@ -445,6 +497,7 @@ function render() {
   )
     expandCatalog();
   chromeUI();
+  document.body.dataset.page = chosen ? "profile" : String(page);
   $("hero").hidden = page !== 0;
   $("gallery").hidden = ![0, 1, 4].includes(page) && !chosen;
   $("tools").hidden = page !== 1;
@@ -452,23 +505,23 @@ function render() {
   $("intro").innerHTML = chosen ? portfolio(chosen) : "";
   let filter = $("filter").value;
   $("filter").innerHTML =
-    `<option value="">${T("Toutes les catégories", "كل الفئات")}</option>` +
+    `<option value="">${T("Catégories", "الفئات")}</option>` +
     cats.map((c) => `<option value="${c}">${cat(c)}</option>`).join("");
   $("filter").value = filter;
   $("q").placeholder = T(
-    "Rechercher un projet, un talent…",
-    "ابحث عن مشروع أو متدرب…",
+    "Rechercher…",
+    "ابحث…",
   );
   $("filter").ariaLabel = T("Catégorie", "الفئة");
   $("heading").innerHTML =
     title(
       chosen
-        ? T("Projets", "المشاريع")
+        ? '<span class="profile-grid-icon" aria-hidden="true">▦</span> ' + T("Publications", "المنشورات")
         : page
           ? tr(page)
           : T("Les projets", "المشاريع"),
     ) +
-    ([0, 1].includes(page)
+    ([0, 1].includes(page) && !chosen
       ? '<div class="sort">' +
         [
           T("Récents", "الأحدث"),
@@ -502,9 +555,8 @@ function render() {
           let p = projects.find((p) => p.uid === uid),
             r = profiles[uid] || {};
           return b(
-            photo(r.banner || p?.cover || "assets/0.webp") +
-              esc(r.name || p?.author) +
-              badge(uid),
+            photo(r.portrait || settings.logo || "assets/mark.svg", "", "talent-avatar") +
+              `<span><strong>${esc(r.name || p?.author)} ${badge(uid)}</strong><small>${projects.filter(x => x.uid === uid).length} ${T("projets", "مشاريع")}</small></span>` + (r.banner ? photo(r.banner, "", "talent-banner") : ""),
             "go(2,'" + safe(uid) + "')",
             "talent",
           );
@@ -654,17 +706,18 @@ function account(register = false) {
   );
 }
 function portfolio(uid) {
-  let r = profiles[uid] || {},
-    p = projects.filter((x) => x.uid === uid),
-    on = following.some((x) => x.target === uid);
-  let social = ["instagram", "behance"]
-    .map((k) =>
-      r[k]
-        ? `<a target="_blank" rel="noopener" href="https://www.${k}.com/${encodeURIComponent(r[k].replace(/^@/, ""))}">${k}</a>`
-        : "",
-    )
-    .join(" ");
-  return `<div class="portfolio">${photo(r.banner || p[0]?.cover || "assets/0.webp", "", "banner")}${photo(r.portrait || "assets/mark.svg", "", "portrait")}<h1>${esc(r.name || p[0]?.author || user?.displayName)}${badge(uid)}</h1><p>${[r.year, r.specialty, r.tools].filter(Boolean).map(esc).join(" · ")}</p><p dir="auto">${esc(r.bio)}</p>${social}${cloud ? `<div class="stats">${svg("eye")} ${p.reduce((a, x) => a + count(views, x.id), 0)} ${heart} ${p.reduce((a, x) => a + count(likes, x.id), 0)}</div>` : ""}${actions((uid === "demo" || !cloud ? "" : uid === user?.uid ? b(T("Modifier", "تعديل"), "editProfile()") : b(on ? T("Ne plus suivre", "إلغاء المتابعة") : T("Suivre", "متابعة"), "follow()", "blue")) + b(icon("link") + T("Partager", "مشاركة"), "portfolioQR()") + b("PDF", "print()"))}</div>`;
+  const r = profiles[uid] || {},
+    p = projects.filter(x => x.uid === uid),
+    on = following.some(x => x.target === uid),
+    owner = uid === user?.uid,
+    name = r.name || p[0]?.author || (owner ? user?.displayName : "") || T("Portfolio", "ملف المتدرب");
+  const social = ["instagram", "behance"].map(k => r[k]
+    ? `<a target="_blank" rel="noopener" href="https://www.${k}.com/${encodeURIComponent(r[k].replace(/^@/, ""))}">${k === "instagram" ? "Instagram" : "Behance"} ${svg("arrow")}</a>` : "").join("");
+  const stats = [[p.length,T("Projets","مشاريع")]];
+  if (cloud) stats.push(
+    [p.reduce((a,x) => a + count(views,x.id),0),T("Vues","مشاهدات")],
+    [p.reduce((a,x) => a + count(likes,x.id),0),T("J’aime","إعجابات")]);
+  return `<section class="portfolio ig-profile"><div class="profile-top"><div class="profile-ring">${photo(r.portrait || settings.logo || "assets/mark.svg",name,"profile-photo")}</div><div class="profile-overview"><h1 dir="auto">${esc(name)} ${badge(uid)}</h1><div class="profile-stats">${stats.map(([n,t]) => `<div><strong>${n}</strong><small>${t}</small></div>`).join("")}</div></div></div><div class="profile-bio">${[r.year,r.specialty,r.tools].filter(Boolean).length ? `<p class="profile-meta" dir="auto">${[r.year,r.specialty,r.tools].filter(Boolean).map(esc).join(" · ")}</p>` : ""}${r.bio ? `<p class="bio-text" dir="auto">${esc(r.bio)}</p>` : ""}<div class="profile-social">${social}</div></div><div class="profile-actions">${uid === "demo" || !cloud ? "" : owner ? b(T("Modifier le profil","تعديل الملف"),"editProfile()","profile-action") : b(on ? T("Abonné","تمت المتابعة") : T("Suivre","متابعة"),"follow()",on ? "profile-action" : "profile-action blue")}${b(icon("link") + T("Partager","مشاركة"),"portfolioQR()","profile-action")}${b("PDF","print()","profile-action")}</div></section>`;
 }
 function portfolioQR() {
   let qr = qrcode(0, "M");
@@ -760,11 +813,9 @@ function detail(i) {
   history.replaceState(null, "", "#" + p.id);
   let real = p.uid !== "demo";
   popup(
-    `<small>${cat(p.category)} · ${esc(p.author)} ${badge(p.uid)} ${real ? "" : T("· Projet illustratif", "· مثال توضيحي")}</small><h2>${esc(p.title)}</h2>${photo(p.cover, p.title, "cover")}<p dir="auto">${esc(p.description)}</p>${mediaHTML(p)}<p>${esc(p.credits)}</p>` +
+    `<div class="detail-post-head">${authorLink(p)}</div><h2 dir="auto" class="detail-title">${esc(p.title)}</h2>${photo(p.cover, p.title, "cover detail-cover")}<div class="post-toolbar detail-toolbar">${likeButton(p)}<span class="space"></span>${saveButton(p,i)}${btn("link", T("Copier le lien","نسخ الرابط"), "share()")}</div><p dir="auto">${esc(p.description)}</p>${mediaHTML(p)}<p>${esc(p.credits)}</p>` +
       actions(
         b("Portfolio", "go(2,'" + safe(p.uid) + "')") +
-          b(icon("link") + T("Copier le lien", "نسخ الرابط"), "share()") +
-          likeButton(p) +
           (real && admin
             ? b(
                 icon("star") +
@@ -910,6 +961,11 @@ function fav(i) {
     doc("favorites", user.uid).set({ ids: saved }).catch(error);
   else localStorage.setItem("infpp-fav", JSON.stringify(saved));
   grid();
+  if ($("modal").open && openId === id) {
+    const current = $("modal").querySelector(".save-project");
+    if (current) current.outerHTML = saveButton(projects[i],i);
+    icons();
+  }
 }
 function unread() {
   return activities.some(
